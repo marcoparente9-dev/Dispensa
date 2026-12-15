@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#15803d" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>Dispensa — Vendite, giacenze e scadenze</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" />
+<style>
+  :root{
+    --bg:#f3f7f2; --bg2:#e8f2e6; --card:#ffffff; --card2:#f6faf5; --text:#17251c; --muted:#5d6e63; --line:#dbe6dc;
+    --accent:#16a34a; --accent-d:#15803d; --accent-t:#ffffff; --accent-soft:rgba(22,163,74,.12);
+    --green:#16a34a; --green-soft:rgba(22,163,74,.13);
+    --orange:#ea580c; --orange-soft:rgba(249,115,22,.15);
+    --red:#dc2626; --red-soft:rgba(220,38,38,.13);
+    --nav:rgba(255,255,255,.94); --shadow:0 6px 20px rgba(30,70,40,.08);
+    --overlay:rgba(20,35,25,.45);
+    color-scheme:light;
+  }
+  html[data-theme="dark"]{
+    --bg:#0d1511; --bg2:#122019; --card:#16231b; --card2:#1b2b21; --text:#e9f3ec; --muted:#9bb3a4; --line:#263a2e;
+    --accent:#22c55e; --accent-d:#16a34a; --accent-t:#06200f; --accent-soft:rgba(34,197,94,.15);
+    --green:#4ade80; --green-soft:rgba(74,222,128,.14);
+    --orange:#fb923c; --orange-soft:rgba(251,146,60,.17);
+    --red:#f87171; --red-soft:rgba(248,113,113,.16);
+    --nav:rgba(16,26,20,.94); --shadow:0 8px 24px rgba(0,0,0,.3);
+    --overlay:rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);
+    background-image:radial-gradient(900px 420px at 0% -10%,var(--bg2),transparent 70%),radial-gradient(700px 400px at 100% 0%,var(--accent-soft),transparent 70%);
+    background-attachment:fixed;
+    color:var(--text); font-size:15px; line-height:1.4;
+    padding-bottom:calc(150px + env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color:transparent;
+  }
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:980px;margin:0 auto;padding:0 14px}
+
+  /* Testata */
+  header{position:sticky;top:0;z-index:30;background:var(--nav);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:10px}
+  header img{width:40px;height:40px;border-radius:12px;box-shadow:var(--shadow)}
+  header h1{margin:0;font-size:20px;font-weight:850;letter-spacing:-.02em}
+  header .today{font-size:12px;color:var(--muted);font-weight:600}
+  header .sp{flex:1}
+  .iconbtn{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:40px;padding:0 12px;font-weight:700;font-size:13px}
+
+  h2{font-size:18px;margin:22px 0 10px;font-weight:850;letter-spacing:-.01em}
+  .view{display:none}
+  .view.on{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+  .muted{color:var(--muted)}
+  .row{display:flex;gap:10px;align-items:center}
+  .grow{flex:1;min-width:0}
+
+  /* Pulsanti e campi */
+  .btn{border:0;border-radius:14px;min-height:46px;padding:0 16px;font-weight:800;font-size:14px;background:var(--card2);border:1px solid var(--line)}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-d));color:var(--accent-t);border:0}
+  .btn.danger{background:var(--red-soft);color:var(--red);border:1px solid transparent}
+  .btn.small{min-height:36px;padding:0 12px;font-size:12.5px;border-radius:11px}
+  .btn:disabled{opacity:.45;cursor:default}
+  .field{display:block;margin-bottom:12px}
+  .field > span{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px}
+  .input{width:100%;min-height:46px;border-radius:13px;border:1px solid var(--line);background:var(--card2);padding:0 13px;font-size:16px;outline:none}
+  .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin:-4px 0 12px}
+  .check input{width:20px;height:20px;accent-color:var(--accent)}
+
+  /* Indicatori */
+  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+  .kpi{padding:12px 13px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--k,var(--accent))}
+  .kpi .l{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .kpi .v{font-size:21px;font-weight:850;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .kpi.click{cursor:pointer}
+
+  /* Ricerca, categorie */
+  .searchbar{display:flex;gap:8px;margin:14px 0 10px}
+  .searchbar .input{flex:1}
+  .scanbtn{flex:none;width:50px;border-radius:13px;border:1px solid var(--line);background:var(--accent-soft);font-size:21px}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;border-radius:999px;padding:8px 13px;font-size:12.5px;font-weight:750;border:1.5px solid hsla(var(--h,140),60%,45%,.4);background:hsla(var(--h,140),70%,50%,.1)}
+  .chip.on{background:hsl(var(--h,140),62%,42%);border-color:hsl(var(--h,140),62%,42%);color:#fff}
+
+  /* Riquadri prodotto */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .tile{position:relative;text-align:left;border-radius:16px;padding:11px 12px 10px;min-height:104px;display:flex;flex-direction:column;gap:3px;
+    border:2px solid hsla(var(--h),60%,45%,.32);background:linear-gradient(160deg,hsla(var(--h),70%,50%,.16),hsla(var(--h),70%,50%,.04)),var(--card);transition:transform .1s}
+  .tile:active{transform:scale(.97)}
+  .tile .ic{font-size:22px;line-height:1}
+  .tile .nm{font-weight:800;font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tile .pr{font-weight:850;font-size:15px;margin-top:auto;font-variant-numeric:tabular-nums}
+  .tile .st{font-size:11.5px;color:var(--muted);font-weight:650}
+  .tile.out{opacity:.45}
+  .tile .incart{position:absolute;top:8px;right:8px;min-width:24px;height:24px;border-radius:999px;background:var(--accent);color:var(--accent-t);font-size:12px;font-weight:850;display:flex;align-items:center;justify-content:center;padding:0 6px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  .dot.g{background:var(--green)} .dot.o{background:var(--orange)} .dot.r{background:var(--red)}
+  .empty{padding:26px 14px;text-align:center;color:var(--muted);font-size:14px}
+
+  /* Badge scadenza */
+  .exp{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap}
+  .exp.g{background:var(--green-soft);color:var(--green)}
+  .exp.o{background:var(--orange-soft);color:var(--orange)}
+  .exp.r{background:var(--red-soft);color:var(--red)}
+  .exp.n{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+
+  /* Liste */
+  .list{display:flex;flex-direction:column;gap:10px}
+  .item{padding:12px 14px;border-left:5px solid var(--line)}
+  .item.g{border-left-color:var(--green)} .item.o{border-left-color:var(--orange)} .item.r{border-left-color:var(--red)}
+  .item .t{font-weight:800;font-size:15px}
+  .item .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .item .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .low{color:var(--orange);font-weight:800}
+  .zero{color:var(--red);font-weight:800}
+  .void{opacity:.5}
+  .void .t{text-decoration:line-through}
+
+  /* Barra carrello */
+  #cartbar{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:35;display:none;padding:0 12px}
+  #cartbar.show{display:block}
+  #cartbar button{width:100%;max-width:956px;margin:0 auto;display:flex;align-items:center;gap:10px;border:0;border-radius:16px;min-height:54px;padding:0 16px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-d));color:var(--accent-t);font-weight:850;font-size:15px;box-shadow:0 10px 26px rgba(22,120,60,.35)}
+  #cartbar .sum{margin-left:auto;font-variant-numeric:tabular-nums}
+
+  /* Barra in basso */
+  nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--nav);border-top:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  nav#nav .in{max-width:980px;margin:0 auto;display:flex;gap:4px}
+  nav#nav button{position:relative;flex:1;border:0;background:transparent;border-radius:14px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:750;color:var(--muted)}
+  nav#nav button .i{font-size:21px;line-height:1.1}
+  nav#nav button.on{background:var(--accent-soft);color:var(--accent-d)}
+  html[data-theme="dark"] nav#nav button.on{color:var(--accent)}
+  nav#nav .badge{position:absolute;top:1px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:10.5px;font-weight:850;display:none;align-items:center;justify-content:center;padding:0 5px}
+  nav#nav .badge.on{display:flex}
+  nav#nav .badge.o{background:var(--orange)}
+
+  /* Finestre */
+  .ov{position:fixed;inset:0;z-index:80;background:var(--overlay);display:flex;align-items:flex-end;justify-content:center}
+  @media (min-width:640px){.ov{align-items:center;padding:16px}}
+  .sheet{width:100%;max-width:460px;max-height:92vh;overflow-y:auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+  @media (min-width:640px){.sheet{border-radius:22px}}
+  .sheet h3{margin:0;font-size:18px;font-weight:850}
+  .sheet .sub{font-size:13px;color:var(--muted);margin-top:3px}
+  .sheet .body{margin-top:14px}
+  .sheet .foot{display:flex;gap:8px;margin-top:16px}
+  .sheet .foot .btn{flex:1}
+  .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:-6px auto 12px}
+  .video{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;background:#000;display:block}
+  .scanok{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--green-soft);color:var(--green);font-weight:800;font-size:14px;display:none}
+  .pick{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border-radius:13px;border:1px solid var(--line);background:var(--card2);font-weight:750}
+  .pick small{color:var(--muted);font-weight:600}
+
+  /* Carrello */
+  .cl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .cl .n{font-weight:800}
+  .cl .p{font-size:12.5px;color:var(--muted)}
+  .qty{display:flex;align-items:center;gap:6px}
+  .qty button{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--card2);font-size:19px;font-weight:800}
+  .qty span{min-width:26px;text-align:center;font-weight:850;font-variant-numeric:tabular-nums}
+  .total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-size:15px;font-weight:700}
+  .total b{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+
+  /* Avviso backup */
+  #bk{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border-radius:16px;border:1px solid rgba(56,189,248,.5);background:linear-gradient(135deg,rgba(56,189,248,.16),rgba(34,197,94,.12))}
+  #bk.on{display:flex}
+  #bk .x{flex:1;min-width:170px}
+  #bk .x b{display:block;font-size:14.5px}
+  #bk .x span{font-size:12.5px;color:var(--muted)}
+  #bk .a{display:flex;gap:8px;width:100%}
+  #bk .a .btn{flex:1;min-height:42px}
+  @media (min-width:640px){#bk .a{width:auto}}
+
+  /* Riepilogo storico */
+  .daynav{display:flex;gap:8px;align-items:center;margin-top:12px}
+  .daynav .input{flex:1}
+  .daynav .btn{min-width:46px;padding:0}
+  .sumgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+  @media (min-width:640px){.sumgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .week{padding:6px 14px}
+  .week .r{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .week .r:last-child{border-bottom:0}
+  .week .bar{height:6px;border-radius:9px;background:var(--accent);margin-top:4px;opacity:.75}
+
+  /* Avvisi rapidi */
+  #toasts{position:fixed;left:0;right:0;bottom:calc(132px + env(safe-area-inset-bottom));z-index:90;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 14px}
+  .toast{max-width:420px;width:100%;padding:12px 14px;border-radius:14px;background:var(--text);color:var(--bg);font-weight:700;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .3s,transform .3s}
+  .toast.ok{background:var(--accent-d);color:#fff}
+  .toast.err{background:var(--red);color:#fff}
+  .toast.hide{opacity:0;transform:translateY(8px)}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-weight:650;margin:2px 0 12px}
+  .seg{display:flex;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:4px;margin:12px 0}
+  .seg button{flex:1;border:0;background:transparent;border-radius:10px;min-height:38px;font-weight:800;font-size:13px;color:var(--muted)}
+  .seg button.on{background:var(--card);color:var(--text);box-shadow:var(--shadow)}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <img src="icon-192.png" alt="" />
+    <div>
+      <h1>Dispensa</h1>
+      <div class="today" id="today"></div>
+    </div>
+    <div class="sp"></div>
+    <button type="button" class="iconbtn" id="themeBtn"></button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ VENDITA ============ -->
+  <section class="view" id="v-vendita">
+    <div id="bk">
+      <div style="font-size:26px">💾</div>
+      <div class="x"><b>Fai il backup dei dati</b><span id="bkText"></span></div>
+      <div class="a">
+        <button type="button" class="btn primary" id="bkGo">Salva e condividi</button>
+        <button type="button" class="btn" id="bkLater">Più tardi</button>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi"><div class="l">Incasso oggi</div><div class="v" id="kIncasso">0,00 €</div></div>
+      <div class="card kpi" style="--k:#0ea5e9"><div class="l">Vendite oggi</div><div class="v" id="kVendite">0</div></div>
+      <div class="card kpi click" id="kScadBox" style="--k:var(--orange)"><div class="l">In scadenza</div><div class="v" id="kScad">0</div></div>
+    </div>
+
+    <div class="searchbar">
+      <input type="search" class="input" id="sellSearch" placeholder="Cerca prodotto..." autocomplete="off" />
+      <button type="button" class="scanbtn" id="sellScan" aria-label="Scansiona codice a barre">📷</button>
+    </div>
+    <div class="chips" id="sellChips"></div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <!-- ============ MAGAZZINO ============ -->
+  <section class="view" id="v-magazzino">
+    <h2>Magazzino</h2>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn primary" id="newProd">+ Nuovo prodotto</button>
+      <button type="button" class="btn" id="magScan">📷 Carico con codice</button>
+    </div>
+    <div class="searchbar">
+      <input type="search" class="input" id="magSearch" placeholder="Cerca prodotto..." autocomplete="off" />
+    </div>
+    <div class="chips" id="magChips"></div>
+    <label class="check"><input type="checkbox" id="onlyLow" /> Solo prodotti sotto la scorta minima</label>
+    <div class="list" id="magList"></div>
+  </section>
+
+  <!-- ============ SCADENZE ============ -->
+  <section class="view" id="v-scadenze">
+    <h2>Scadenze</h2>
+    <div class="legend">
+      <span><i class="dot g"></i>Più di <b class="wd"></b> giorni</span>
+      <span><i class="dot o"></i>Entro <b class="wd"></b> giorni</span>
+      <span><i class="dot r"></i>Scaduto</span>
+    </div>
+    <div class="seg" id="scadSeg">
+      <button type="button" data-f="warn">Da controllare</button>
+      <button type="button" data-f="r">Scaduti</button>
+      <button type="button" data-f="all">Tutti</button>
+    </div>
+    <div class="list" id="scadList"></div>
+
+    <h2>Avviso in anticipo</h2>
+    <div class="card" style="padding:14px">
+      <div class="row">
+        <div class="grow">Diventa <b style="color:var(--orange)">arancione</b> quando mancano</div>
+        <select class="input" id="warnDays" style="width:auto;min-width:120px">
+          <option value="1">1 giorno</option><option value="2">2 giorni</option><option value="3">3 giorni</option>
+          <option value="5">5 giorni</option><option value="7">7 giorni</option><option value="10">10 giorni</option>
+          <option value="15">15 giorni</option><option value="30">30 giorni</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>Ultimi scarti</h2>
+    <div class="list" id="wasteList"></div>
+  </section>
+
+  <!-- ============ STORICO ============ -->
+  <section class="view" id="v-storico">
+    <h2>Storico vendite</h2>
+    <div class="daynav">
+      <button type="button" class="btn" id="dayPrev" aria-label="Giorno precedente">◀</button>
+      <input type="date" class="input" id="dayPick" />
+      <button type="button" class="btn" id="dayNext" aria-label="Giorno successivo">▶</button>
+    </div>
+    <div class="sumgrid">
+      <div class="card kpi"><div class="l">Incasso</div><div class="v" id="sIncasso">0,00 €</div></div>
+      <div class="card kpi" style="--k:#0ea5e9"><div class="l">Vendite</div><div class="v" id="sVendite">0</div></div>
+      <div class="card kpi" style="--k:#a855f7"><div class="l">Pezzi</div><div class="v" id="sPezzi">0</div></div>
+      <div class="card kpi" style="--k:#eab308"><div class="l">Guadagno</div><div class="v" id="sGuadagno">—</div></div>
+    </div>
+    <h2 style="font-size:15px">Vendite del giorno</h2>
+    <div class="list" id="saleList"></div>
+
+    <h2>Ultimi 7 giorni</h2>
+    <div class="card week" id="week"></div>
+
+    <h2>Dati e backup</h2>
+    <div class="card" style="padding:14px">
+      <div class="muted" style="font-size:13px" id="bkInfo"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn primary" id="bkShare">💾 Salva e condividi</button>
+        <button type="button" class="btn" id="bkDownload">⬇️ Scarica file</button>
+        <label class="btn" style="display:inline-flex;align-items:center">⬆️ Ripristina
+          <input type="file" id="bkRestore" accept=".json,.txt,application/json,text/plain" hidden />
+        </label>
+      </div>
+      <div class="hint">I dati sono salvati solo su questo telefono. Fai il backup spesso e tienilo su Drive o WhatsApp.</div>
+    </div>
+  </section>
+</main>
+
+<div id="cartbar"><button type="button" id="cartOpen"><span>🧺</span><span id="cartCount"></span><span class="sum" id="cartSum"></span></button></div>
+
+<nav id="nav"><div class="in">
+  <button type="button" data-v="vendita"><span class="i">🛒</span>Vendita</button>
+  <button type="button" data-v="magazzino"><span class="i">📦</span>Magazzino<span class="badge o" id="bLow"></span></button>
+  <button type="button" data-v="scadenze"><span class="i">⏰</span>Scadenze<span class="badge" id="bScad"></span></button>
+  <button type="button" data-v="storico"><span class="i">🧾</span>Storico</button>
+</div></nav>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+
+/* ===================== DATI ===================== */
+const KEY = 'dispensa_data_v1';
+const UIKEY = 'dispensa_ui_v1';
+const CARTKEY = 'dispensa_cart_v1';
+const BKKEY = 'dispensa_backup_v1';
+const SNOOZEKEY = 'dispensa_backup_snooze';
+
+const CATS = [
+  ['Alimentari', '🥫', 30], ['Pasta e riso', '🍝', 42], ['Frutta e verdura', '🍎', 100],
+  ['Latticini', '🧀', 48], ['Carne e salumi', '🥩', 0], ['Pane e dolci', '🥖', 28],
+  ['Bevande', '🥤', 200], ['Surgelati', '🧊', 190], ['Casa e igiene', '🧴', 270], ['Altro', '🛒', 150]
+];
+
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function arr(x) { return Array.isArray(x) ? x : []; }
+function norm(d) {
+  d = d || {};
+  return { v: 1, products: arr(d.products), lots: arr(d.lots), sales: arr(d.sales), waste: arr(d.waste) };
+}
+function loadDb() {
+  try {
+    const d = JSON.parse(lsGet(KEY) || 'null');
+    if (d && Array.isArray(d.products)) return norm(d);
+  } catch (e) {}
+  return norm({});
+}
+let db = loadDb();
+let ui = Object.assign({ view: 'vendita', sellCat: 'all', magCat: 'all', scadF: 'warn', warnDays: 7, theme: '' },
+  (() => { try { return JSON.parse(lsGet(UIKEY) || '{}'); } catch (e) { return {}; } })());
+let cart = (() => { try { return arr(JSON.parse(lsGet(CARTKEY) || '[]')); } catch (e) { return []; } })();
+
+function saveDb() {
+  if (!lsSet(KEY, JSON.stringify(db))) toast('Impossibile salvare: memoria piena. Fai subito un backup!', 'err');
+  renderBackupBanner();
+}
+function saveUi() { lsSet(UIKEY, JSON.stringify(ui)); }
+function saveCart() { lsSet(CARTKEY, JSON.stringify(cart)); }
+
+/* ===================== UTILITÀ ===================== */
+const $ = (s, el) => (el || document).querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = n => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(Number(n) || 0);
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
+function isoLocal(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function todayISO() { return isoLocal(new Date()); }
+function addDays(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoLocal(d); }
+function fmtDate(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return d + '/' + m + '/' + y; }
+function fmtTime(isoTs) { return new Date(isoTs).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
+function daysLeft(exp) {
+  if (!exp) return null;
+  const a = new Date(todayISO() + 'T12:00:00'), b = new Date(exp + 'T12:00:00');
+  return Math.round((b - a) / 86400000);
+}
+/* Colore scadenza: g = verde, o = arancione, r = rosso (scaduto) */
+function expLevel(exp) {
+  const d = daysLeft(exp);
+  if (d === null) return 'n';
+  if (d < 0) return 'r';
+  if (d <= ui.warnDays) return 'o';
+  return 'g';
+}
+function expText(exp) {
+  const d = daysLeft(exp);
+  if (d === null) return 'Senza scadenza';
+  if (d < -1) return 'Scaduto da ' + (-d) + ' giorni';
+  if (d === -1) return 'Scaduto ieri';
+  if (d === 0) return 'Scade oggi';
+  if (d === 1) return 'Scade domani';
+  return 'Scade tra ' + d + ' giorni';
+}
+function expBadge(exp) {
+  return '<span class="exp ' + expLevel(exp) + '">' + esc(expText(exp)) + (exp ? ' · ' + fmtDate(exp) : '') + '</span>';
+}
+function catInfo(name) {
+  const k = String(name || '').trim().toLowerCase();
+  const f = CATS.find(c => c[0].toLowerCase() === k);
+  if (f) return { i: f[1], h: f[2] };
+  let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return { i: '🛒', h };
+}
+function toast(msg, type) {
+  const box = $('#toasts');
+  [...box.children].forEach(c => { if (c.textContent === msg) c.remove(); });
+  while (box.children.length >= 2) box.firstChild.remove();
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.classList.add('hide'); setTimeout(() => el.remove(), 300); }, 2200);
+}
+
+/* ===================== MAGAZZINO E LOTTI ===================== */
+const prodById = id => db.products.find(p => p.id === id);
+function lotsOf(pid) {
+  return db.lots.filter(l => l.pid === pid && l.qty > 0).sort((a, b) => {
+    if (a.expiry && b.expiry) return a.expiry < b.expiry ? -1 : a.expiry > b.expiry ? 1 : 0;
+    if (a.expiry) return -1;
+    if (b.expiry) return 1;
+    return (a.addedAt || '') < (b.addedAt || '') ? -1 : 1;
+  });
+}
+const stockOf = pid => db.lots.reduce((s, l) => s + (l.pid === pid ? (Number(l.qty) || 0) : 0), 0);
+function nextExpiry(pid) { const l = lotsOf(pid).find(x => x.expiry); return l ? l.expiry : ''; }
+function inCart(pid) { const c = cart.find(x => x.pid === pid); return c ? c.qty : 0; }
+
+/* Toglie dalla giacenza partendo dal lotto che scade prima */
+function deduct(pid, qty) {
+  const taken = [];
+  let left = qty;
+  for (const l of lotsOf(pid)) {
+    if (left <= 0) break;
+    const q = Math.min(l.qty, left);
+    l.qty -= q; left -= q;
+    taken.push({ lid: l.id, qty: q, expiry: l.expiry || '', addedAt: l.addedAt });
+  }
+  db.lots = db.lots.filter(l => l.qty > 0);
+  return taken;
+}
+function restore(pid, taken) {
+  for (const t of taken || []) {
+    const l = db.lots.find(x => x.id === t.lid);
+    if (l) l.qty += t.qty;
+    else db.lots.push({ id: t.lid, pid, qty: t.qty, expiry: t.expiry || '', addedAt: t.addedAt || new Date().toISOString() });
+  }
+}
+
+/* ===================== FINESTRE ===================== */
+function openSheet(title, sub, build, onClose) {
+  const ov = document.createElement('div');
+  ov.className = 'ov';
+  ov.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><h3></h3><div class="sub"></div><div class="body"></div></div>';
+  $('h3', ov).textContent = title;
+  if (sub) $('.sub', ov).textContent = sub; else $('.sub', ov).remove();
+  const s = {
+    el: ov, body: $('.body', ov), closed: false,
+    close() {
+      if (s.closed) return;
+      s.closed = true;
+      if (onClose) onClose();
+      ov.remove();
+    },
+    foot(buttons) {
+      const f = document.createElement('div');
+      f.className = 'foot';
+      buttons.forEach(b => {
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'btn ' + (b.cls || '');
+        x.textContent = b.label;
+        x.onclick = b.onClick || s.close;
+        f.appendChild(x);
+      });
+      $('.sheet', ov).appendChild(f);
+      return f;
+    }
+  };
+  ov.addEventListener('click', e => { if (e.target === ov) s.close(); });
+  document.body.appendChild(ov);
+  build(s);
+  return s;
+}
+function confirmBox(title, msg, okLabel, onOk, danger) {
+  openSheet(title, msg, s => {
+    s.foot([{ label: 'Annulla' }, { label: okLabel, cls: danger ? 'danger' : 'primary', onClick: () => { s.close(); onOk(); } }]);
+  });
+}
+function field(label, html) { return '<label class="field"><span>' + esc(label) + '</span>' + html + '</label>'; }
+
+/* ===================== SCANSIONE CODICI ===================== */
+let scanStream = null, scanTimer = null;
+function stopScan() {
+  clearTimeout(scanTimer); scanTimer = null;
+  if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+}
+const findByCode = code => db.products.find(p => arr(p.barcodes).includes(code));
+
+/* opts.continuous: resta aperta e chiama onCode per ogni codice; onCode può restituire false per chiudere */
+function openScanner(opts) {
+  let last = '', lastAt = 0, done = false;
+  const s = openSheet(opts.title || 'Scansiona codice a barre', opts.sub || '', s => {
+    s.body.innerHTML = '<video class="video" playsinline muted autoplay></video>' +
+      '<div class="hint" id="scStatus">Avvio fotocamera…</div>' +
+      '<div class="scanok" id="scOk"></div>' +
+      '<div class="row" style="margin-top:12px"><input class="input" id="scManual" inputmode="numeric" placeholder="Oppure scrivi il codice" />' +
+      '<button type="button" class="btn primary" id="scGo">OK</button></div>';
+    s.foot([{ label: opts.continuous ? 'Fine' : 'Chiudi' }]);
+  }, () => { done = true; stopScan(); });
+  const video = $('video', s.el), status = $('#scStatus', s.el), okBox = $('#scOk', s.el), man = $('#scManual', s.el);
+
+  function handle(code) {
+    code = String(code || '').trim();
+    if (!code || done) return;
+    const now = Date.now();
+    if (code === last && now - lastAt < 2000) return;
+    last = code; lastAt = now;
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    if (!opts.continuous) { s.close(); opts.onCode(code); return; }
+    const res = opts.onCode(code, msg => { okBox.style.display = 'block'; okBox.textContent = msg; });
+    if (res === false) s.close();
+  }
+  $('#scGo', s.el).onclick = () => { handle(man.value); man.value = ''; };
+  man.addEventListener('keydown', e => { if (e.key === 'Enter') { handle(man.value); man.value = ''; } });
+
+  const noCam = msg => { video.remove(); status.textContent = msg; };
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    noCam('Qui la fotocamera non legge i codici (serve Chrome su Android). Scrivi il numero sotto le barre.');
+    return s;
+  }
+  window.BarcodeDetector.getSupportedFormats().then(formats => {
+    if (!formats || !formats.length) throw new Error('nofmt');
+    const det = new window.BarcodeDetector({ formats });
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(stream => {
+      if (done) { stream.getTracks().forEach(t => t.stop()); return; }
+      scanStream = stream;
+      video.srcObject = stream;
+      return Promise.resolve(video.play()).catch(() => {}).then(() => {
+        status.textContent = opts.continuous ? 'Inquadra un prodotto alla volta. Tocca Fine quando hai finito.' : 'Inquadra il codice a barre, tenendo il telefono fermo.';
+        (function loop() {
+          if (!scanStream || done) return;
+          det.detect(video).then(r => {
+            if (r && r.length && r[0].rawValue) handle(r[0].rawValue);
+            scanTimer = setTimeout(loop, 220);
+          }).catch(() => { scanTimer = setTimeout(loop, 300); });
+        })();
+      });
+    });
+  }).catch(err => {
+    if (done) return;
+    stopScan();
+    noCam(err && err.name === 'NotAllowedError'
+      ? 'Permesso fotocamera negato: tocca il lucchetto accanto all\'indirizzo e consenti la fotocamera. Oppure scrivi il codice.'
+      : 'Fotocamera non disponibile: scrivi il codice qui sotto.');
+  });
+  return s;
+}
+
+/* Codice sconosciuto: crea prodotto nuovo o associa a uno esistente */
+function unknownCode(code, after) {
+  openSheet('Prodotto non trovato', 'Il codice ' + code + ' non è associato a nessun prodotto.', s => {
+    s.body.innerHTML = '<button type="button" class="btn primary" style="width:100%" id="ucNew">+ Crea nuovo prodotto</button>' +
+      (db.products.length ? '<div class="hint" style="margin:14px 0 8px">Oppure associalo a un prodotto esistente:</div>' +
+        '<input type="search" class="input" id="ucQ" placeholder="Cerca prodotto..." /><div id="ucList" style="margin-top:10px;max-height:40vh;overflow-y:auto"></div>' : '');
+    s.foot([{ label: 'Chiudi' }]);
+    $('#ucNew', s.el).onclick = () => { s.close(); productForm(null, code, after); };
+    const q = $('#ucQ', s.el), list = $('#ucList', s.el);
+    if (!q) return;
+    const draw = () => {
+      const t = q.value.trim().toLowerCase();
+      list.innerHTML = '';
+      db.products.filter(p => !t || p.name.toLowerCase().includes(t)).slice(0, 60).forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'pick';
+        b.innerHTML = '<span>' + esc(p.name) + '</span><small>' + esc(p.category || '') + '</small>';
+        b.onclick = () => {
+          db.products.forEach(x => { x.barcodes = arr(x.barcodes).filter(c => c !== code); });
+          p.barcodes = arr(p.barcodes).concat([code]);
+          saveDb(); renderAll(); s.close();
+          toast('Codice associato a ' + p.name, 'ok');
+          if (after) after(p);
+        };
+        list.appendChild(b);
+      });
+    };
+    q.addEventListener('input', draw); draw();
+  });
+}
+
+/* ===================== PRODOTTI ===================== */
+function productForm(pid, presetCode, after) {
+  const p = pid ? prodById(pid) : null;
+  const codes = p ? arr(p.barcodes).slice() : (presetCode ? [presetCode] : []);
+  openSheet(p ? 'Modifica prodotto' : 'Nuovo prodotto', p ? p.name : '', s => {
+    const catOpts = CATS.map(c => '<option value="' + esc(c[0]) + '">').join('') +
+      [...new Set(db.products.map(x => x.category).filter(Boolean))].filter(c => !CATS.some(k => k[0] === c)).map(c => '<option value="' + esc(c) + '">').join('');
+    s.body.innerHTML =
+      field('Nome *', '<input class="input" id="pfName" maxlength="80" />') +
+      field('Categoria', '<input class="input" id="pfCat" list="pfCats" placeholder="Scegli o scrivi" /><datalist id="pfCats">' + catOpts + '</datalist>') +
+      '<div class="row" style="gap:10px">' +
+        '<div class="grow">' + field('Prezzo vendita (€) *', '<input class="input" id="pfPrice" inputmode="decimal" placeholder="0,00" />') + '</div>' +
+        '<div class="grow">' + field('Costo acquisto (€)', '<input class="input" id="pfCost" inputmode="decimal" placeholder="facoltativo" />') + '</div>' +
+      '</div>' +
+      field('Scorta minima (avviso)', '<input class="input" id="pfMin" inputmode="numeric" placeholder="es. 5" />') +
+      '<div class="field"><span>Codici a barre</span><div id="pfCodes"></div>' +
+      '<button type="button" class="btn small" id="pfScan" style="margin-top:6px">📷 Aggiungi codice</button></div>' +
+      (p ? '' : field('Quantità iniziale (facoltativa)', '<input class="input" id="pfQty" inputmode="numeric" placeholder="0" />') +
+        field('Scadenza della quantità iniziale', '<input class="input" id="pfExp" type="date" />')) +
+      (p ? '<button type="button" class="btn danger small" id="pfDel" style="margin-top:4px">Elimina prodotto</button>' : '');
+    s.foot([{ label: 'Annulla' }, { label: 'Salva', cls: 'primary', onClick: submit }]);
+
+    $('#pfName', s.el).value = p ? p.name : '';
+    $('#pfCat', s.el).value = p ? (p.category || '') : (ui.magCat !== 'all' ? ui.magCat : '');
+    $('#pfPrice', s.el).value = p ? String(p.price).replace('.', ',') : '';
+    $('#pfCost', s.el).value = p && p.cost ? String(p.cost).replace('.', ',') : '';
+    $('#pfMin', s.el).value = p && p.minStock ? p.minStock : '';
+
+    const drawCodes = () => {
+      const box = $('#pfCodes', s.el);
+      box.innerHTML = codes.length ? '' : '<div class="hint" style="margin:0">Nessun codice</div>';
+      codes.forEach((c, i) => {
+        const r = document.createElement('div');
+        r.className = 'pick'; r.style.marginBottom = '6px';
+        r.innerHTML = '<span style="font-variant-numeric:tabular-nums">' + esc(c) + '</span>';
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'btn danger small'; x.textContent = 'Rimuovi';
+        x.onclick = () => { codes.splice(i, 1); drawCodes(); };
+        r.appendChild(x); box.appendChild(r);
+      });
+    };
+    drawCodes();
+    $('#pfScan', s.el).onclick = () => openScanner({
+      title: 'Codice per il prodotto', onCode: c => {
+        const other = findByCode(c);
+        if (other && other !== p) toast('Codice già usato da ' + other.name + ': verrà spostato qui.', '');
+        if (!codes.includes(c)) codes.push(c);
+        drawCodes();
+      }
+    });
+    if (p) $('#pfDel', s.el).onclick = () => confirmBox('Eliminare ' + p.name + '?', 'Spariscono anche la giacenza e le scadenze. Lo storico vendite resta.', 'Elimina', () => {
+      db.products = db.products.filter(x => x.id !== p.id);
+      db.lots = db.lots.filter(l => l.pid !== p.id);
+      cart = cart.filter(c => c.pid !== p.id); saveCart();
+      saveDb(); s.close(); renderAll(); toast('Prodotto eliminato.', '');
+    }, true);
+    setTimeout(() => { if (!p) $('#pfName', s.el).focus(); }, 50);
+
+    function submit() {
+      const name = $('#pfName', s.el).value.trim();
+      const price = round2(num($('#pfPrice', s.el).value));
+      if (!name) { toast('Scrivi il nome del prodotto.', 'err'); return; }
+      if (!(price > 0)) { toast('Scrivi il prezzo di vendita.', 'err'); return; }
+      const data = {
+        name, category: $('#pfCat', s.el).value.trim(), price,
+        cost: round2(num($('#pfCost', s.el).value)) || 0,
+        minStock: Math.max(0, Math.floor(num($('#pfMin', s.el).value))),
+        barcodes: codes.slice()
+      };
+      db.products.forEach(x => { if (!p || x.id !== p.id) x.barcodes = arr(x.barcodes).filter(c => !codes.includes(c)); });
+      let prod;
+      if (p) { Object.assign(p, data); prod = p; }
+      else {
+        prod = Object.assign({ id: uid(), createdAt: new Date().toISOString() }, data);
+        db.products.push(prod);
+        const q = Math.floor(num($('#pfQty', s.el).value));
+        if (q > 0) db.lots.push({ id: uid(), pid: prod.id, qty: q, expiry: $('#pfExp', s.el).value || '', addedAt: new Date().toISOString() });
+      }
+      saveDb(); s.close(); renderAll();
+      toast(p ? 'Prodotto aggiornato.' : 'Prodotto creato.', 'ok');
+      if (after) after(prod);
+    }
+  });
+}
+
+/* Carico merce con data di scadenza + elenco lotti */
+function caricoForm(pid) {
+  const p = prodById(pid);
+  if (!p) return;
+  openSheet('Carico merce', p.name + ' — in magazzino: ' + stockOf(pid) + ' pz', s => {
+    s.body.innerHTML =
+      '<div class="row" style="gap:10px">' +
+        '<div class="grow">' + field('Quantità *', '<input class="input" id="cfQty" inputmode="numeric" placeholder="0" />') + '</div>' +
+        '<div class="grow">' + field('Scadenza', '<input class="input" id="cfExp" type="date" />') + '</div>' +
+      '</div>' +
+      '<label class="check"><input type="checkbox" id="cfNoExp" /> Senza scadenza</label>' +
+      '<div class="field"><span>Lotti in magazzino</span><div id="cfLots"></div></div>';
+    s.foot([{ label: 'Chiudi' }, { label: 'Aggiungi', cls: 'primary', onClick: add }]);
+    const exp = $('#cfExp', s.el), noExp = $('#cfNoExp', s.el);
+    noExp.onchange = () => { exp.disabled = noExp.checked; if (noExp.checked) exp.value = ''; };
+    drawLots();
+    setTimeout(() => $('#cfQty', s.el).focus(), 50);
+
+    function drawLots() {
+      const box = $('#cfLots', s.el);
+      const ls = lotsOf(pid);
+      box.innerHTML = ls.length ? '' : '<div class="hint" style="margin:0">Nessun lotto: il prodotto è esaurito.</div>';
+      ls.forEach(l => {
+        const r = document.createElement('div');
+        r.className = 'card item ' + expLevel(l.expiry);
+        r.style.marginBottom = '8px';
+        r.innerHTML = '<div class="row"><div class="grow"><div class="t">' + l.qty + ' pz</div><div class="s">' + expBadge(l.expiry) + '</div></div></div>';
+        const fix = document.createElement('button');
+        fix.type = 'button'; fix.className = 'btn small'; fix.textContent = 'Correggi';
+        fix.onclick = () => {
+          const v = prompt('Quantità corretta per questo lotto (0 per toglierlo):', l.qty);
+          if (v === null) return;
+          const n = Math.max(0, Math.floor(num(v)));
+          l.qty = n;
+          db.lots = db.lots.filter(x => x.qty > 0);
+          saveDb(); renderAll(); drawLots();
+          $('.sub', s.el).textContent = p.name + ' — in magazzino: ' + stockOf(pid) + ' pz';
+        };
+        $('.row', r).appendChild(fix);
+        box.appendChild(r);
+      });
+    }
+    function add() {
+      const q = Math.floor(num($('#cfQty', s.el).value));
+      if (!(q > 0)) { toast('Scrivi quanti pezzi carichi.', 'err'); return; }
+      if (!noExp.checked && !exp.value) { toast('Inserisci la scadenza, oppure spunta "Senza scadenza".', 'err'); return; }
+      const e = noExp.checked ? '' : exp.value;
+      const same = db.lots.find(l => l.pid === pid && (l.expiry || '') === e);
+      if (same) same.qty += q;
+      else db.lots.push({ id: uid(), pid, qty: q, expiry: e, addedAt: new Date().toISOString() });
+      saveDb(); renderAll(); s.close();
+      toast('Caricati ' + q + ' pz di ' + p.name, 'ok');
+    }
+  });
+}
+
+/* ===================== CARRELLO E VENDITA ===================== */
+function addToCart(pid, n) {
+  const p = prodById(pid);
+  if (!p) return false;
+  const have = inCart(pid), st = stockOf(pid);
+  if (have + (n || 1) > st) { toast(st ? 'Disponibili solo ' + st + ' pz di ' + p.name : p.name + ' è esaurito.', 'err'); return false; }
+  const c = cart.find(x => x.pid === pid);
+  if (c) c.qty += (n || 1); else cart.push({ pid, qty: n || 1 });
+  saveCart(); renderCartBar(); renderTiles();
+  return true;
+}
+function cartTotal() { return round2(cart.reduce((s, c) => { const p = prodById(c.pid); return s + (p ? p.price * c.qty : 0); }, 0)); }
+function cartPieces() { return cart.reduce((s, c) => s + c.qty, 0); }
+
+function openCart() {
+  cart = cart.filter(c => prodById(c.pid));
+  openSheet('Carrello', '', s => {
+    const draw = () => {
+      s.body.innerHTML = '';
+      if (!cart.length) { s.body.innerHTML = '<div class="empty">Il carrello è vuoto.</div>'; }
+      cart.forEach(c => {
+        const p = prodById(c.pid);
+        const r = document.createElement('div');
+        r.className = 'cl';
+        r.innerHTML = '<div class="grow"><div class="n">' + esc(p.name) + '</div><div class="p">' + eur(p.price) + ' cad. · ' + eur(p.price * c.qty) + '</div></div>' +
+          '<div class="qty"><button type="button" data-a="-">−</button><span>' + c.qty + '</span><button type="button" data-a="+">+</button></div>';
+        r.querySelector('[data-a="-"]').onclick = () => {
+          c.qty -= 1; if (c.qty <= 0) cart = cart.filter(x => x !== c);
+          saveCart(); renderCartBar(); renderTiles(); draw();
+        };
+        r.querySelector('[data-a="+"]').onclick = () => { addToCart(c.pid, 1); draw(); };
+        s.body.appendChild(r);
+      });
+      const t = document.createElement('div');
+      t.className = 'total';
+      t.innerHTML = '<span>' + cartPieces() + ' pezzi</span><b>' + eur(cartTotal()) + '</b>';
+      s.body.appendChild(t);
+      const f = $('.foot', s.el);
+      if (f) f.querySelectorAll('button')[1].disabled = !cart.length;
+    };
+    s.foot([
+      { label: 'Svuota', cls: 'danger', onClick: () => { if (!cart.length) return; cart = []; saveCart(); renderCartBar(); renderTiles(); s.close(); toast('Carrello svuotato.', ''); } },
+      { label: 'Incassa', cls: 'primary', onClick: () => { if (checkout()) s.close(); } }
+    ]);
+    draw();
+  });
+}
+
+function checkout() {
+  if (!cart.length) return false;
+  for (const c of cart) {
+    const p = prodById(c.pid);
+    if (!p) continue;
+    if (stockOf(c.pid) < c.qty) { toast('Disponibili solo ' + stockOf(c.pid) + ' pz di ' + p.name, 'err'); return false; }
+  }
+  const now = new Date();
+  const items = cart.filter(c => prodById(c.pid)).map(c => {
+    const p = prodById(c.pid);
+    return { pid: p.id, name: p.name, qty: c.qty, price: p.price, cost: p.cost || 0, total: round2(p.price * c.qty), lots: deduct(p.id, c.qty) };
+  });
+  const sale = { id: uid(), at: now.toISOString(), date: isoLocal(now), items, total: round2(items.reduce((s, i) => s + i.total, 0)), voided: false };
+  db.sales.push(sale);
+  cart = []; saveCart(); saveDb(); renderAll();
+  toast('Vendita registrata: ' + eur(sale.total), 'ok');
+  return true;
+}
+
+function voidSale(id) {
+  const s = db.sales.find(x => x.id === id);
+  if (!s || s.voided) return;
+  confirmBox('Annullare la vendita?', 'Totale ' + eur(s.total) + '. I prodotti tornano in magazzino con le loro scadenze.', 'Annulla vendita', () => {
+    s.items.forEach(i => restore(i.pid, i.lots));
+    s.voided = true; s.voidedAt = new Date().toISOString();
+    saveDb(); renderAll(); toast('Vendita annullata.', '');
+  }, true);
+}
+
+/* Scarto di un lotto (scaduto o rovinato) */
+function scartaLot(lid) {
+  const l = db.lots.find(x => x.id === lid);
+  if (!l) return;
+  const p = prodById(l.pid);
+  openSheet('Togli dal magazzino', (p ? p.name : '') + ' · ' + l.qty + ' pz · ' + expText(l.expiry), s => {
+    s.body.innerHTML =
+      field('Quanti pezzi togli?', '<input class="input" id="wQty" inputmode="numeric" />') +
+      field('Motivo', '<select class="input" id="wWhy"><option>Scaduto</option><option>Rovinato</option><option>Reso al fornitore</option><option>Altro</option></select>');
+    $('#wQty', s.el).value = l.qty;
+    $('#wWhy', s.el).value = daysLeft(l.expiry) !== null && daysLeft(l.expiry) < 0 ? 'Scaduto' : 'Rovinato';
+    s.foot([{ label: 'Annulla' }, { label: 'Togli', cls: 'danger', onClick: () => {
+      const q = Math.min(l.qty, Math.max(0, Math.floor(num($('#wQty', s.el).value))));
+      if (!q) { toast('Scrivi quanti pezzi togliere.', 'err'); return; }
+      l.qty -= q;
+      db.lots = db.lots.filter(x => x.qty > 0);
+      const now = new Date();
+      db.waste.push({ id: uid(), at: now.toISOString(), date: isoLocal(now), pid: l.pid, name: p ? p.name : '?', qty: q, expiry: l.expiry || '', reason: $('#wWhy', s.el).value, cost: p ? p.cost || 0 : 0 });
+      saveDb(); renderAll(); s.close();
+      toast('Tolti ' + q + ' pz dal magazzino.', '');
+    } }]);
+  });
+}
+
+/* ===================== DISEGNO DELLE SCHERMATE ===================== */
+function categoriesInUse() {
+  const seen = new Map();
+  db.products.forEach(p => { const c = (p.category || '').trim(); if (c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
+  return [...seen.values()].sort((a, b) => {
+    const ia = CATS.findIndex(c => c[0] === a), ib = CATS.findIndex(c => c[0] === b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'it');
+  });
+}
+function drawChips(box, cur, onPick) {
+  const cats = categoriesInUse();
+  if (cur !== 'all' && !cats.some(c => c.toLowerCase() === cur)) cur = 'all';
+  box.style.display = cats.length < 2 ? 'none' : '';
+  box.innerHTML = '';
+  [{ k: 'all', l: 'Tutte', i: '✨', h: 140 }].concat(cats.map(c => { const ci = catInfo(c); return { k: c.toLowerCase(), l: c, i: ci.i, h: ci.h }; }))
+    .forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (c.k === cur ? ' on' : '');
+      b.style.setProperty('--h', c.h);
+      b.textContent = c.i + ' ' + c.l;
+      b.onclick = () => onPick(c.k);
+      box.appendChild(b);
+    });
+  return cur;
+}
+
+function renderKpis() {
+  const t = todayISO();
+  const today = db.sales.filter(s => s.date === t && !s.voided);
+  $('#kIncasso').textContent = eur(today.reduce((s, x) => s + x.total, 0));
+  $('#kVendite').textContent = today.length;
+  const warn = db.lots.filter(l => l.qty > 0 && l.expiry && expLevel(l.expiry) !== 'g').length;
+  $('#kScad').textContent = warn;
+}
+
+function renderTiles() {
+  const box = $('#tiles');
+  ui.sellCat = drawChips($('#sellChips'), ui.sellCat, k => { ui.sellCat = k; saveUi(); renderTiles(); });
+  const q = $('#sellSearch').value.trim().toLowerCase();
+  let list = db.products.filter(p => (ui.sellCat === 'all' || (p.category || '').toLowerCase() === ui.sellCat) && (!q || p.name.toLowerCase().includes(q) || arr(p.barcodes).includes(q)));
+  list.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  box.innerHTML = '';
+  if (!db.products.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Nessun prodotto ancora.<br>Aggiungili dalla scheda <b>📦 Magazzino</b>.</div>'; return; }
+  if (!list.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Nessun prodotto trovato.</div>'; return; }
+  const max = 240;
+  list.slice(0, max).forEach(p => {
+    const st = stockOf(p.id), ex = nextExpiry(p.id), lv = ex ? expLevel(ex) : '', ci = catInfo(p.category), ic = inCart(p.id);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tile' + (st <= 0 ? ' out' : '');
+    b.style.setProperty('--h', ci.h);
+    b.innerHTML = '<span class="ic">' + ci.i + '</span><span class="nm">' + esc(p.name) + '</span>' +
+      '<span class="pr">' + eur(p.price) + '</span>' +
+      '<span class="st">' + (st <= 0 ? 'Esaurito' : (lv ? '<i class="dot ' + lv + '"></i>' : '') + st + ' pz' + (ex ? ' · ' + fmtDate(ex).slice(0, 5) : '')) + '</span>' +
+      (ic ? '<span class="incart">' + ic + '</span>' : '');
+    b.onclick = () => { addToCart(p.id, 1); };
+    box.appendChild(b);
+  });
+  if (list.length > max) box.insertAdjacentHTML('beforeend', '<div class="empty" style="grid-column:1/-1">Altri ' + (list.length - max) + ' prodotti: usa la ricerca.</div>');
+}
+
+function renderCartBar() {
+  const bar = $('#cartbar');
+  cart = cart.filter(c => prodById(c.pid));
+  const n = cartPieces();
+  bar.classList.toggle('show', n > 0 && ui.view === 'vendita');
+  $('#cartCount').textContent = n + (n === 1 ? ' pezzo' : ' pezzi') + ' · Vai al carrello';
+  $('#cartSum').textContent = eur(cartTotal());
+}
+
+function renderMag() {
+  ui.magCat = drawChips($('#magChips'), ui.magCat, k => { ui.magCat = k; saveUi(); renderMag(); });
+  const q = $('#magSearch').value.trim().toLowerCase();
+  const onlyLow = $('#onlyLow').checked;
+  const box = $('#magList');
+  let list = db.products.filter(p => (ui.magCat === 'all' || (p.category || '').toLowerCase() === ui.magCat) &&
+    (!q || p.name.toLowerCase().includes(q) || arr(p.barcodes).includes(q)));
+  if (onlyLow) list = list.filter(p => stockOf(p.id) <= (p.minStock || 0));
+  list.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="empty">' + (db.products.length ? 'Nessun prodotto trovato.' : 'Nessun prodotto. Tocca <b>+ Nuovo prodotto</b> per iniziare.') + '</div>'; return; }
+  list.slice(0, 300).forEach(p => {
+    const st = stockOf(p.id), ex = nextExpiry(p.id), ci = catInfo(p.category);
+    const low = p.minStock && st <= p.minStock;
+    const el = document.createElement('div');
+    el.className = 'card item ' + (ex ? expLevel(ex) : '');
+    el.innerHTML = '<div class="row"><div class="grow"><div class="t">' + ci.i + ' ' + esc(p.name) + '</div>' +
+      '<div class="s">' + esc(p.category || 'Senza categoria') + ' · ' + eur(p.price) + (p.cost ? ' · costo ' + eur(p.cost) : '') + '</div></div>' +
+      '<div style="text-align:right"><div class="' + (st <= 0 ? 'zero' : low ? 'low' : '') + '" style="font-size:20px;font-weight:850">' + st + '</div><div class="s">pezzi</div></div></div>' +
+      '<div style="margin-top:8px">' + (ex ? expBadge(ex) : (st > 0 ? '<span class="exp n">Senza scadenza</span>' : '')) +
+      (low ? ' <span class="exp o">Sotto scorta (min ' + p.minStock + ')</span>' : '') + '</div>' +
+      '<div class="acts"><button type="button" class="btn small primary" data-a="c">+ Carico</button><button type="button" class="btn small" data-a="e">Modifica</button>' +
+      '<span class="muted" style="font-size:12px;align-self:center">' + (arr(p.barcodes).length ? '🏷️ ' + arr(p.barcodes).length + ' codice' + (arr(p.barcodes).length > 1 ? 'i' : '') : '') + '</span></div>';
+    el.querySelector('[data-a="c"]').onclick = () => caricoForm(p.id);
+    el.querySelector('[data-a="e"]').onclick = () => productForm(p.id);
+    box.appendChild(el);
+  });
+}
+
+function renderScad() {
+  document.querySelectorAll('.wd').forEach(x => { x.textContent = ui.warnDays; });
+  $('#warnDays').value = String(ui.warnDays);
+  document.querySelectorAll('#scadSeg button').forEach(b => b.classList.toggle('on', b.dataset.f === ui.scadF));
+  const box = $('#scadList');
+  let lots = db.lots.filter(l => l.qty > 0 && l.expiry && prodById(l.pid));
+  if (ui.scadF === 'warn') lots = lots.filter(l => expLevel(l.expiry) !== 'g');
+  if (ui.scadF === 'r') lots = lots.filter(l => expLevel(l.expiry) === 'r');
+  lots.sort((a, b) => a.expiry < b.expiry ? -1 : a.expiry > b.expiry ? 1 : 0);
+  box.innerHTML = '';
+  if (!lots.length) {
+    box.innerHTML = '<div class="empty">' + (ui.scadF === 'warn' ? '✅ Nessun prodotto in scadenza nei prossimi ' + ui.warnDays + ' giorni.' : ui.scadF === 'r' ? '✅ Nessun prodotto scaduto.' : 'Nessun prodotto con scadenza in magazzino.') + '</div>';
+  }
+  lots.forEach(l => {
+    const p = prodById(l.pid), lv = expLevel(l.expiry);
+    const el = document.createElement('div');
+    el.className = 'card item ' + lv;
+    el.innerHTML = '<div class="row"><div class="grow"><div class="t">' + catInfo(p.category).i + ' ' + esc(p.name) + '</div>' +
+      '<div class="s">' + l.qty + ' pz · valore ' + eur(l.qty * p.price) + '</div></div></div>' +
+      '<div style="margin-top:8px">' + expBadge(l.expiry) + '</div>' +
+      '<div class="acts">' + (lv === 'r' ? '<button type="button" class="btn small danger" data-a="w">Togli dal magazzino</button>'
+        : '<button type="button" class="btn small" data-a="w">Togli (rovinato)</button>') + '</div>';
+    el.querySelector('[data-a="w"]').onclick = () => scartaLot(l.id);
+    box.appendChild(el);
+  });
+  const wb = $('#wasteList');
+  const w = db.waste.slice(-15).reverse();
+  wb.innerHTML = w.length ? '' : '<div class="empty">Nessuno scarto registrato.</div>';
+  w.forEach(x => {
+    wb.insertAdjacentHTML('beforeend', '<div class="card item"><div class="t">' + esc(x.name) + ' · ' + x.qty + ' pz</div>' +
+      '<div class="s">' + esc(x.reason) + ' · ' + fmtDate(x.date) + (x.expiry ? ' · scadenza ' + fmtDate(x.expiry) : '') + (x.cost ? ' · perdita ' + eur(x.cost * x.qty) : '') + '</div></div>');
+  });
+}
+
+let dayView = todayISO();
+function renderStorico() {
+  $('#dayPick').value = dayView;
+  $('#dayNext').disabled = dayView >= todayISO();
+  const list = db.sales.filter(s => s.date === dayView);
+  const ok = list.filter(s => !s.voided);
+  const inc = ok.reduce((s, x) => s + x.total, 0);
+  const pcs = ok.reduce((s, x) => s + x.items.reduce((a, i) => a + i.qty, 0), 0);
+  const allCost = ok.every(s => s.items.every(i => i.cost > 0));
+  const prof = ok.reduce((s, x) => s + x.items.reduce((a, i) => a + (i.total - (i.cost || 0) * i.qty), 0), 0);
+  $('#sIncasso').textContent = eur(inc);
+  $('#sVendite').textContent = ok.length;
+  $('#sPezzi').textContent = pcs;
+  $('#sGuadagno').textContent = ok.length ? eur(prof) + (allCost ? '' : '*') : '—';
+  const box = $('#saleList');
+  box.innerHTML = '';
+  if (!list.length) box.innerHTML = '<div class="empty">Nessuna vendita in questo giorno.</div>';
+  list.slice().reverse().forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'card item' + (s.voided ? ' void' : '');
+    el.innerHTML = '<div class="row"><div class="grow"><div class="t">' + fmtTime(s.at) + ' · ' + eur(s.total) + (s.voided ? ' (annullata)' : '') + '</div>' +
+      '<div class="s">' + s.items.map(i => i.qty + '× ' + esc(i.name)).join(', ') + '</div></div>' +
+      (s.voided ? '' : '<button type="button" class="btn small" data-a="v">Annulla</button>') + '</div>';
+    const v = el.querySelector('[data-a="v"]');
+    if (v) v.onclick = () => voidSale(s.id);
+    box.appendChild(el);
+  });
+  if (ok.length && !allCost) box.insertAdjacentHTML('beforeend', '<div class="hint">* Il guadagno è parziale: alcuni prodotti non hanno il costo di acquisto.</div>');
+
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = addDays(todayISO(), -i);
+    days.push({ d, t: db.sales.filter(s => s.date === d && !s.voided).reduce((a, x) => a + x.total, 0) });
+  }
+  const mx = Math.max(1, ...days.map(x => x.t));
+  $('#week').innerHTML = days.reverse().map(x => {
+    const lab = x.d === todayISO() ? 'Oggi' : new Date(x.d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit', month: '2-digit' });
+    return '<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>' + esc(lab) + '</span><b>' + eur(x.t) + '</b></div>' +
+      '<div class="bar" style="width:' + Math.max(2, Math.round(x.t / mx * 100)) + '%"></div></div>';
+  }).join('');
+  const info = readBk();
+  $('#bkInfo').textContent = lastBkText(info) + ' · ' + db.products.length + ' prodotti, ' + db.sales.length + ' vendite salvate.';
+}
+
+function renderBadges() {
+  const r = db.lots.filter(l => l.qty > 0 && l.expiry && expLevel(l.expiry) === 'r').length;
+  const o = db.lots.filter(l => l.qty > 0 && l.expiry && expLevel(l.expiry) === 'o').length;
+  const b = $('#bScad');
+  b.textContent = r + o;
+  b.className = 'badge' + (r ? ' on' : o ? ' on o' : '');
+  const low = db.products.filter(p => p.minStock && stockOf(p.id) <= p.minStock).length;
+  const bl = $('#bLow');
+  bl.textContent = low;
+  bl.className = 'badge o' + (low ? ' on' : '');
+}
+
+function showView(v) {
+  ui.view = v; saveUi();
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  renderCartBar();
+  window.scrollTo({ top: 0 });
+}
+
+function renderAll() {
+  $('#today').textContent = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  renderKpis(); renderTiles(); renderCartBar(); renderMag(); renderScad(); renderStorico(); renderBadges(); renderBackupBanner();
+}
+
+/* ===================== BACKUP ===================== */
+function dataHash() {
+  const s = JSON.stringify(db);
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return s.length + ':' + h;
+}
+function readBk() { try { return JSON.parse(lsGet(BKKEY) || '{}') || {}; } catch (e) { return {}; } }
+function markBackup() { lsSet(BKKEY, JSON.stringify({ at: new Date().toISOString(), hash: dataHash() })); renderBackupBanner(); renderStorico(); }
+function lastBkText(info) {
+  if (!info.at) return 'Ultimo backup: mai';
+  const d = new Date(info.at), day = isoLocal(d);
+  const when = day === todayISO() ? 'oggi' : day === addDays(todayISO(), -1) ? 'ieri' : fmtDate(day);
+  return 'Ultimo backup: ' + when + ' alle ' + fmtTime(info.at);
+}
+function backupText() { return JSON.stringify({ app: 'Dispensa', version: 1, exportedAt: new Date().toISOString(), data: db }, null, 2); }
+function downloadBackup() {
+  const blob = new Blob([backupText()], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'dispensa_backup_' + todayISO() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  markBackup();
+  toast('Backup scaricato.', 'ok');
+}
+function canShare(f) { try { return !!(f && navigator.share && navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } }
+function shareBackup() {
+  const name = 'dispensa_backup_' + todayISO(), text = backupText();
+  let file = null;
+  try {
+    const fj = new File([text], name + '.json', { type: 'application/json' });
+    if (canShare(fj)) file = fj;
+    else { const ft = new File([text], name + '.txt', { type: 'text/plain' }); if (canShare(ft)) file = ft; }
+  } catch (e) {}
+  if (!file) { downloadBackup(); return; }
+  navigator.share({ files: [file], title: 'Backup Dispensa' })
+    .then(() => { markBackup(); toast('Backup salvato ✓', 'ok'); })
+    .catch(err => { if (!err || err.name !== 'AbortError') downloadBackup(); });
+}
+function restoreBackup(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    let d;
+    try { const j = JSON.parse(String(r.result || '')); d = j && j.data ? j.data : j; } catch (e) { d = null; }
+    if (!d || !Array.isArray(d.products) || !Array.isArray(d.lots)) { toast('Questo file non è un backup di Dispensa.', 'err'); return; }
+    confirmBox('Ripristinare il backup?', d.products.length + ' prodotti e ' + arr(d.sales).length + ' vendite. I dati attuali di questo telefono verranno sostituiti.', 'Ripristina', () => {
+      db = norm(d); cart = []; saveCart(); saveDb(); markBackup(); renderAll();
+      toast('Backup ripristinato.', 'ok');
+    }, true);
+  };
+  r.readAsText(file);
+}
+function renderBackupBanner() {
+  const el = $('#bk');
+  if (!el) return;
+  const info = readBk(), t = todayISO();
+  const dirty = info.hash !== dataHash();
+  const hasData = db.products.length > 0;
+  const backedToday = info.at && isoLocal(new Date(info.at)) === t;
+  const show = hasData && dirty && lsGet(SNOOZEKEY) !== t && (!backedToday || new Date().getHours() >= 19);
+  el.classList.toggle('on', !!show);
+  $('#bkText').textContent = lastBkText(info) + ' · ci sono dati non salvati';
+}
+
+/* ===================== TEMA ===================== */
+function applyTheme() {
+  const t = ui.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', t);
+  $('#themeBtn').textContent = t === 'dark' ? '☀️ Chiaro' : '🌙 Scuro';
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = t === 'dark' ? '#0d1511' : '#f3f7f2';
+}
+
+/* ===================== AVVIO ===================== */
+function init() {
+  applyTheme();
+  $('#themeBtn').onclick = () => {
+    ui.theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    saveUi(); applyTheme();
+  };
+  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => showView(b.dataset.v));
+  $('#sellSearch').addEventListener('input', renderTiles);
+  $('#magSearch').addEventListener('input', renderMag);
+  $('#onlyLow').addEventListener('change', renderMag);
+  $('#cartOpen').onclick = openCart;
+  $('#kScadBox').onclick = () => { ui.scadF = 'warn'; showView('scadenze'); renderScad(); };
+  $('#newProd').onclick = () => productForm(null);
+  $('#scadSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ui.scadF = b.dataset.f; saveUi(); renderScad(); } });
+  $('#warnDays').onchange = e => { ui.warnDays = parseInt(e.target.value, 10) || 7; saveUi(); renderAll(); };
+  $('#dayPick').onchange = e => { if (e.target.value) { dayView = e.target.value; renderStorico(); } };
+  $('#dayPrev').onclick = () => { dayView = addDays(dayView, -1); renderStorico(); };
+  $('#dayNext').onclick = () => { if (dayView < todayISO()) { dayView = addDays(dayView, 1); renderStorico(); } };
+  $('#bkGo').onclick = shareBackup;
+  $('#bkShare').onclick = shareBackup;
+  $('#bkDownload').onclick = downloadBackup;
+  $('#bkLater').onclick = () => { lsSet(SNOOZEKEY, todayISO()); renderBackupBanner(); };
+  $('#bkRestore').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) restoreBackup(f); e.target.value = ''; };
+
+  /* Vendita: scansione continua, ogni codice aggiunge 1 pezzo al carrello */
+  $('#sellScan').onclick = () => openScanner({
+    title: 'Scansiona i prodotti', continuous: true,
+    onCode: (code, say) => {
+      const p = findByCode(code);
+      if (!p) { setTimeout(() => unknownCode(code, np => { if (stockOf(np.id) > 0) addToCart(np.id, 1); }), 50); return false; }
+      if (addToCart(p.id, 1)) say('✓ ' + p.name + ' — nel carrello: ' + inCart(p.id) + ' · totale ' + eur(cartTotal()));
+      else say('⚠️ ' + p.name + ': non disponibile');
+    }
+  });
+  /* Magazzino: scansiona per caricare */
+  $('#magScan').onclick = () => openScanner({
+    title: 'Carico con codice',
+    onCode: code => {
+      const p = findByCode(code);
+      if (p) caricoForm(p.id);
+      else unknownCode(code, np => caricoForm(np.id));
+    }
+  });
+
+  showView(ui.view);
+  renderAll();
+  setInterval(() => { renderKpis(); renderBadges(); renderBackupBanner(); }, 60000);
+  window.addEventListener('storage', e => { if (e.key === KEY) { db = loadDb(); renderAll(); } });
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferred = e;
+    if ($('#installBtn')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'installBtn'; b.className = 'iconbtn'; b.textContent = '⬇️ Installa';
+    b.style.marginRight = '6px';
+    b.onclick = () => { if (!deferred) return; deferred.prompt(); deferred.userChoice.finally(() => { deferred = null; b.remove(); }); };
+    $('#themeBtn').before(b);
+  });
+  window.addEventListener('appinstalled', () => { const b = $('#installBtn'); if (b) b.remove(); });
+}
+init();
+</script>
+</body>
+</html>
